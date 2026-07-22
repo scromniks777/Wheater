@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Панель Сланцы</title>
+    <style>
+        body { 
+            background: linear-gradient(rgba(15, 23, 42, 0.5), rgba(15, 23, 42, 0.5)), 
+                        url('https://istockphoto.com') no-repeat center center fixed; 
+            background-size: cover;
+            color: #fff; 
+            font-family: sans-serif; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            min-height: 100vh; 
+            margin: 0; 
+        }
+        .container { display: flex; flex-direction: column; gap: 15px; width: 100%; max-width: 350px; padding: 20px; }
+        .card { background: rgba(15, 23, 42, 0.85); padding: 20px; border-radius: 12px; text-align: center; border: 1px solid rgba(255,255,255,0.1); }
+        h2 { color: #94a3b8; font-size: 0.85rem; margin: 0 0 10px 0; letter-spacing: 1px; text-transform: uppercase; }
+        .time, .temp, .timer { font-size: 2.2rem; font-weight: bold; margin: 5px 0; }
+        .time { color: #38bdf8; } .temp { color: #fbbf24; } .timer { color: #f43f5e; }
+        
+        .weather-table { display: flex; flex-direction: column; gap: 8px; margin-top: 15px; }
+        .row { display: grid; grid-template-columns: 35px 1fr auto; align-items: center; font-size: 0.9rem; text-align: left; background: rgba(255,255,255,0.05); padding: 6px 10px; border-radius: 6px; }
+        .row-icon { font-size: 1.2rem; display: flex; justify-content: center; animation: pulse 2s infinite ease-in-out; }
+        .row-param { color: #cbd5e1; padding-left: 5px; }
+        .row-val { font-weight: bold; color: #fff; }
+        
+        input { width: 50px; padding: 6px; background: #334155; border: 1px solid #475569; color: #fff; border-radius: 4px; text-align: center; }
+        button { padding: 8px 14px; border: none; border-radius: 4px; cursor: pointer; margin: 10px 4px 0 4px; font-weight: bold; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <!-- БЛОК ВРЕМЕНИ -->
+        <div class="card">
+            <h2>Время и дата</h2>
+            <div class="time" id="clock">00:00:00</div>
+            <div id="date" style="color:#cbd5e1; font-size: 0.9rem;"></div>
+        </div>
+
+        <!-- БЛОК ПОГОДЫ -->
+        <div class="card">
+            <h2>Сланцы</h2>
+            <div class="temp" id="temp">--°C</div>
+            <div id="desc" style="text-transform:capitalize; color:#cbd5e1; font-size:0.9rem;">Загрузка...</div>
+            
+            <div class="weather-table">
+                <div class="row"><div class="row-icon">🌡️</div><div class="row-param">Ощущается</div><div class="row-val" id="feel">--°C</div></div>
+                <div class="row"><div class="row-icon">💧</div><div class="row-param">Влажность</div><div class="row-val" id="hum">--%</div></div>
+                <div class="row"><div class="row-icon">☁️</div><div class="row-param">Облачность</div><div class="row-val" id="clouds">--%</div></div>
+                <div class="row"><div class="row-icon">💨</div><div class="row-param">Ветер</div><div class="row-val" id="wind">-- м/с</div></div>
+                <div class="row"><div class="row-icon">🧭</div><div class="row-param">Направление</div><div class="row-val" id="wind-dir">--</div></div>
+                <div class="row"><div class="row-icon">⏲️</div><div class="row-param">Давление</div><div class="row-val" id="press">-- мм</div></div>
+            </div>
+        </div>
+
+        <!-- БЛОК ТАЙМЕРА -->
+        <div class="card">
+            <h2>Таймер</h2>
+            <div class="timer" id="disp">00:00</div>
+            <input type="number" id="min" value="5"> мин
+            <div>
+                <button style="background:#10b981; color:#fff" onclick="start()">Старт</button>
+                <button style="background:#ef4444; color:#fff" onclick="stop()">Сброс</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function clock() {
+            const n = new Date();
+            document.getElementById('clock').textContent = n.toLocaleTimeString('ru');
+            document.getElementById('date').textContent = n.toLocaleDateString('ru', {weekday:'long', day:'numeric', month:'long'});
+        }
+        setInterval(clock, 1000); clock();
+
+        function getWindDirection(deg) {
+            const directions = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
+            return directions[Math.round(((deg %= 360) < 0 ? deg + 360 : deg) / 45) % 8];
+        }
+
+        function getWeather() {
+            const url = 'https://open-meteo.com';
+            
+            fetch(url)
+                .then(res => res.json())
+                .then(data => {
+                    const c = data.current;
+                    const weatherTexts = {
+                        0: 'Ясно', 1: 'Преимущественно ясно', 2: 'Переменная облачность', 3: 'Пасмурно',
+                        45: 'Туман', 48: 'Иней', 51: 'Легкая морось', 53: 'Морось', 61: 'Небольшой дождь', 
+                        63: 'Умеренный дождь', 65: 'Сильный дождь', 71: 'Небольшой снег', 73: 'Снегопад', 
+                        80: 'Слабый ливень', 81: 'Ливень', 95: 'Гроза'
+                    };
+                    document.getElementById('temp').textContent = `${Math.round(c.temperature_2m)}°C`;
+                    document.getElementById('desc').textContent = weatherTexts[c.weather_code] || 'Облачно';
+                    document.getElementById('feel').textContent = `${Math.round(c.apparent_temperature)}°C`;
+                    document.getElementById('hum').textContent = `${c.relative_humidity_2m}%`;
+                    document.getElementById('clouds').textContent = `${c.cloud_cover}%`;
+                    document.getElementById('wind').textContent = `${Math.round(c.wind_speed_10m)} м/с`;
+                    document.getElementById('wind-dir').textContent = getWindDirection(c.wind_direction_10m);
+                    document.getElementById('press').textContent = `${Math.round(c.pressure_msl * 0.750064)} мм`;
+                })
+                .catch(() => { document.getElementById('desc').textContent = 'Ошибка загрузки'; });
+        }
+        getWeather(); setInterval(getWeather, 900000);
+
+        let timer, t;
+        function playAlarm() {
+            const context = new (window.AudioContext || window.webkitAudioContext)();
+            if(!context) return;
+            const osc = context.createOscillator();
+            const gain = context.createGain();
+            osc.connect(gain); gain.connect(context.destination);
+            osc.frequency.value = 850; 
+            gain.gain.setValueAtTime(0.2, context.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, context.currentTime + 0.4);
+            osc.start(); osc.stop(context.currentTime + 0.4);
+        }
+
+        function start() {
+            clearInterval(timer);
+            if (!t) t = parseInt(document.getElementById('min').value) * 60;
+            if (isNaN(t) || t <= 0) return;
+            timer = setInterval(() => {
+                t--;
+                document.getElementById('disp').textContent = `${Math.floor(t/60).toString().padStart(2,'0')}:${(t%60).toString().padStart(2,'0')}`;
+                if (t <= 0) {
+                    clearInterval(timer); t = null;
+                    playAlarm(); setTimeout(playAlarm, 300); setTimeout(playAlarm, 600);
+                    setTimeout(() => { alert('Время истекло!'); }, 700);
+                }
+            }, 1000);
+        }
+        function stop() { clearInterval(timer); t = null; document.getElementById('disp').textContent = '00:00'; }
+    </script>
+</body>
+</html>
